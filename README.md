@@ -1,31 +1,59 @@
 # Machine learning for human activity recognition
 
-Bachelor thesis in Information Technology at HVL, spring 2026, by Hans Christian Gustafsson, Jonatan Dam and Magne Svalland, supervised by Faiga Alawad. The thesis is written in Norwegian.
+Bachelor thesis in Information Technology at HVL, spring 2026, by Hans Christian Gustafsson, Jonatan Dam and Magne Svalland, supervised by Faiga Alawad. The thesis itself is in Norwegian and is included in `docs/thesis.pdf`.
 
-We used the SPHERE dataset (Tonkin et al., 2023). It records people doing everyday activities in a real home, with a wrist-worn accelerometer, motion sensors in the rooms and signal strength between the wearable and receivers in the house. The task was to recognise activities such as standing, sitting, walking and lying, and to compare models on accuracy, robustness and explainability.
+The thesis compares machine learning models for recognising everyday activities, such as standing, sitting, walking, lying and moving between positions, from sensor data recorded in a real home. The models are compared on three things: how accurate they are, how robust they are when the data changes, and how well their decisions can be explained.
 
-We built two pipelines. The first used per-second summaries of the sensor data. The second, called V3 in the thesis, added features from the seconds before and after each moment, merged overlapping activity classes, and left out or down-weighted examples where the annotators were unsure. We compared logistic regression, a linear SVM, random forest, gradient boosting and 1D CNNs. Robustness was tested with different random seeds, added noise and removing sensors. Explainability was examined with SHAP and permutation importance.
+## Data
+
+We used the SPHERE dataset (Tonkin et al., 2023). Participants wore an accelerometer on the wrist while doing everyday activities in a house fitted with motion sensors (PIR) in each room. The dataset also records the signal strength (RSSI) between the wearable and receivers around the house, which says something about where the person is. The data is difficult in three ways: the sensors run at different rates, a few activities dominate while others are rare, and the labels come from several annotators who did not always agree.
+
+## Method
+
+We built two pipelines.
+
+The baseline pipeline summarises each second of sensor data (means and standard deviations per accelerometer axis, which rooms had motion, signal strength) and uses the most likely label for each second.
+
+The second pipeline, called V3 in the thesis, adds features from five-second windows and from the seconds before and after each moment. It merges activity classes that overlap, and it handles uncertain labels by leaving out seconds where the most likely label had less than 60 % probability and weighting the rest by how confident the label was.
+
+On both pipelines we trained a dummy baseline, logistic regression, a linear SVM, random forest and gradient boosting. We also trained 1D convolutional neural networks, first on the same features and then directly on windows of raw sensor data.
+
+Robustness was tested by repeating the training with different random seeds, adding noise to the input, and removing one or more sensor types. Explainability was examined with SHAP, permutation importance and the tree models' built-in feature importance.
 
 ## Results
 
-Gradient boosting gave the best results. Macro-F1, averaged over random seeds, went from 0.25 for the best baseline model (random forest) to 0.45 with V3. V3 was evaluated on high-confidence test data with merged classes, which is an easier task, so part of the improvement comes from the changed setup and not only from the models. The thesis looks at this in more detail.
+Macro-F1 averaged over random seeds (macro-F1 weights all classes equally, which matters when some activities are rare):
 
-![Macro-F1, baseline and V3](figures/baseline_vs_v3_macro_f1.png)
+| Model | Baseline | V3 |
+|---|---:|---:|
+| Dummy | 0.028 | |
+| Linear SVM | 0.133 | 0.376 |
+| Logistic regression | | 0.386 |
+| Random forest | 0.253 | 0.415 |
+| Gradient boosting | | 0.446 |
+
+Empty cells were not part of the seed experiment. The thesis has results for all models.
+
+Gradient boosting on V3 gave the best results and also held up best when noise was added. The CNNs did not reach the level of the tree models. The sensor tests showed that the accelerometer was the most useful single sensor, while SHAP ranked the signal strength features highest in the final model, followed by the accelerometer features from neighbouring seconds.
+
+The improvement from the baseline to V3 should be read with care. V3 was evaluated on high-confidence test data with merged classes, which is an easier task. Part of the improvement therefore comes from the changed setup and not only from better features. The thesis separates these effects in more detail. The features from the following seconds also mean that V3 uses information a real-time system would not have.
+
+![Macro-F1 for the baseline and V3](figures/baseline_vs_v3_macro_f1.png)
 
 ![Robustness to added noise](figures/noise_robustness.png)
 
-![SHAP feature importance, gradient boosting V3](figures/shap_gb_v3.png)
+![SHAP feature importance for gradient boosting on V3](figures/shap_gb_v3.png)
 
 ## Contents
 
-- `notebooks/sphere_har.ipynb`: the full analysis, with comments in Norwegian. Plots are removed to keep the file small.
-- `figures/`: figures from the thesis
+- `notebooks/sphere_har.ipynb`: the full analysis, from loading the data to the explainability results. Comments and headings are in Norwegian, and the plots are removed to keep the file small.
+- `figures/`: selected figures from the thesis
 - `docs/thesis.pdf`: the thesis
-- `requirements.txt`: Python packages used
+- `requirements.txt`: the Python packages used
 
 ## Running it
 
-The notebook was run in Google Colab. The dataset is not included. Download it from the [University of Bristol data repository](https://data.bris.ac.uk/data/dataset/2h0wyctxrd69j2oqccsi45hy1p) and use the `sphere-challenge-complete-2022` folder. Then install the packages in `requirements.txt` and set `DATA_ROOT` in the setup cells to the folder that contains `train/` and `test/`. A full run takes several hours.
+The notebook was run in Google Colab. The dataset is not included. Download it from the [University of Bristol data repository](https://data.bris.ac.uk/data/dataset/2h0wyctxrd69j2oqccsi45hy1p) and use the `sphere-challenge-complete-2022` folder. Install the packages in `requirements.txt` and set `DATA_ROOT` in the setup cells to the folder that contains `train/` and `test/`. Intermediate results are cached, but a full first run takes several hours.
 
 ## Reference
 
