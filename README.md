@@ -46,6 +46,15 @@ The improvement from the baseline to V3 should be read with care. V3 was evaluat
 
 ![SHAP feature importance for gradient boosting on V3](figures/shap_gb_v3.png)
 
+## My contribution
+
+The thesis was a group project. My part:
+
+- I wrote most of the thesis report.
+- I did all of the data exploration in the notebook: sensor and label structure, sampling rates, class balance and label uncertainty.
+- I built and ran the early drafts of the models. Magne Svalland and Hans Christian Gustafsson led the modelling work from there.
+- I wrote and maintained the project handbook, and planned and scheduled most of the meetings with our supervisor and within the group.
+
 ## Live demo
 
 The [demo page](https://jonatan-dam.github.io/sphere-activity-recognition/) shows a person moving through a two-floor house with a wrist accelerometer, motion sensors and signal-strength receivers. Gradient boosting, random forest, logistic regression and the linear SVM from the V3 pipeline label each second side by side. You can switch to a scenario with more short, tricky movements, make the person do an activity yourself, add noise or switch sensors off. Further down the page are the per-activity F1 scores, confusion matrices, noise and sensor-ablation results, random seeds, and the SHAP and permutation-importance rankings.
