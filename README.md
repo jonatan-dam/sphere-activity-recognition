@@ -2,6 +2,8 @@
 
 Bachelor thesis in Information Technology at HVL, spring 2026, by Hans Christian Gustafsson, Jonatan Dam and Magne Svalland, supervised by Faiga Alawad. The thesis itself is in Norwegian and is included in `docs/thesis.pdf`.
 
+**[▶ Try the live demo](https://jonatan-dam.github.io/sphere-activity-recognition/)**: watch four of the models label a simulated day in the house, second by second, and explore the robustness and explainability results.
+
 The thesis compares machine learning models for recognising everyday activities, such as standing, sitting, walking, lying and moving between positions, from sensor data recorded in a real home. The models are compared on three things: how accurate they are, how robust they are when the data changes, and how well their decisions can be explained.
 
 ## Data
@@ -44,10 +46,17 @@ The improvement from the baseline to V3 should be read with care. V3 was evaluat
 
 ![SHAP feature importance for gradient boosting on V3](figures/shap_gb_v3.png)
 
+## Live demo
+
+The [demo page](https://jonatan-dam.github.io/sphere-activity-recognition/) shows a person moving through a two-floor house with a wrist accelerometer, motion sensors and signal-strength receivers. Gradient boosting, random forest, logistic regression and the linear SVM from the V3 pipeline label each second side by side. You can switch to a scenario with more short, tricky movements, make the person do an activity yourself, add noise or switch sensors off. Further down the page are the per-activity F1 scores, confusion matrices, noise and sensor-ablation results, random seeds, and the SHAP and permutation-importance rankings.
+
+The sensor signals in the demo are synthetic, because the SPHERE data cannot be redistributed. The predictions are not: each second, every model's guess is drawn from its confusion matrix on the V3 test set, so over a long run each model is right as often as it was in the thesis and makes the same kinds of mistakes. The page is one HTML file with no build step (`docs/index.html`). It was made with Claude Code, inspired by Magne Svalland's [Norwegian demo](https://magnesvalland.github.io/har-activity-recognition/).
+
 ## Contents
 
 - `notebooks/sphere_har.ipynb`: the full analysis, from loading the data to the explainability results. Comments and headings are in Norwegian, and the plots are removed to keep the file small.
 - `figures/`: selected figures from the thesis
+- `docs/index.html`: the live demo (GitHub Pages)
 - `docs/thesis.pdf`: the thesis
 - `requirements.txt`: the Python packages used
 

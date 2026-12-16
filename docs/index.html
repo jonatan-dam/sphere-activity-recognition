@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four models, one smart home</title>
+<meta name="claude:search" content="An interactive demo of a bachelor thesis on human activity recognition in a sensor-equipped smart home. Visitors watch a simulated person move through a two-floor house while four machine-learning models label each second, and can switch scenarios or act out activities themselves. Light blue and ink page with a floor plan, sensor traces, model race lanes and result bars, similar to an explorable explanation.">
+<meta name="description" content="Live demo of a bachelor thesis (HVL, 2026) on activity recognition with the SPHERE smart-home dataset: four models label the same simulated day, second by second.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff1f7,#06222e);--paper:light-dark(#f5fbfd,#0b2f3e);--ink:light-dark(#06222e,#e4f4f9);
+--muted:light-dark(#3d5d69,#9dc1cd);--line:light-dark(#b7d8e3,#1d4a5c);--pink:light-dark(#e8186a,#ff4d8f);
+--ok:light-dark(#0b7f73,#34c3a9);--room:light-dark(#ffffff,#0f3a4c);--pir:light-dark(#ffd2e3,#5a1d3a);
+--grey:light-dark(#c9dde4,#24525f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.02em;max-width:18ch}
+h2{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.01em;max-width:24ch}
+h3{font-size:18px}
+p{margin:0}
+a{color:var(--pink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:40px 0 20px}
+header .meta{color:var(--muted);font-size:15px;margin-bottom:14px}
+header .lede{font-size:17px;max-width:68ch;margin-top:14px;color:var(--muted)}
+header .links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:15px}
+.sim{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;padding-bottom:28px}
+@media(max-width:900px){.sim{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--room);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.grp{display:inline-flex;gap:4px}
+.clock{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.lbl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin:12px 0 4px}
+svg.house{width:100%;height:auto;display:block}
+.house text{font-size:11px;fill:var(--muted)}
+.house .floor{font-size:12px;font-weight:600;fill:var(--ink)}
+canvas{width:100%;height:96px;display:block;background:var(--room);border:1px solid var(--line);border-radius:8px}
+.rssi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px}
+.rssi div{display:grid;grid-template-columns:62px minmax(0,1fr) 58px;align-items:center;gap:6px;font-size:13px}
+.rssi i{display:block;height:8px;border-radius:4px;background:var(--ink);transition:width .25s}
+.rssi b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.truth{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.truth .now{font-family:"Space Grotesk",sans-serif;font-size:34px;font-weight:600;line-height:1}
+.truth span{color:var(--muted);font-size:14px}
+.lane{display:grid;grid-template-columns:132px 86px minmax(0,1fr) 52px;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.lane .n{font-weight:600;font-size:14px;line-height:1.25}
+.lane .n small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.lane .p{font-size:15px;font-weight:600;border-radius:7px;padding:3px 8px;text-align:center}
+.p.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.p.no{background:color-mix(in srgb,var(--pink) 16%,transparent);color:var(--pink)}
+.rib{display:flex;gap:2px;height:22px}
+@media(max-width:700px){.rib{gap:1px}.rib i:nth-child(-n+20){display:none}}
+.rib i{flex:1;border-radius:2px;background:var(--grey)}
+.rib i.ok{background:var(--ok)}.rib i.no{background:var(--pink)}
+.lane .s{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+@media(max-width:560px){.lane{grid-template-columns:96px 78px minmax(0,1fr) 44px;gap:6px}.lane .n small{display:none}.rssi{grid-template-columns:minmax(0,1fr)}}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts button{min-height:40px;padding:6px 10px}
+.row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.stack{display:flex;height:24px;border-radius:6px;overflow:hidden;background:var(--grey)}
+.stack span{display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden;font-size:12px;color:var(--ink);border-right:1px solid var(--paper)}
+.stack .hit{background:var(--ok);color:var(--paper);font-weight:600}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto}
+section.band{padding:56px 0;border-top:1px solid var(--line)}
+section.ink{background:var(--ink);color:var(--paper)}
+section.ink .card{background:color-mix(in srgb,var(--paper) 8%,var(--ink));border-color:color-mix(in srgb,var(--paper) 20%,var(--ink))}
+section.ink p.sub,section.ink .note{color:color-mix(in srgb,var(--paper) 72%,var(--ink))}
+.sub{color:var(--muted);max-width:68ch;margin-top:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:28px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+@media(max-width:820px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+.big{font-family:"Space Grotesk",sans-serif;font-size:44px;font-weight:600;line-height:1;margin-bottom:10px}
+.big.pk{color:var(--pink)}
+.hb{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;align-items:center;font-size:14px;margin-top:8px}
+.hb .t{display:flex;flex-direction:column;gap:3px}
+.hb .t div{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;font-size:13px}
+.hb .t i{display:block;height:12px;border-radius:0 4px 4px 0}
+.hb .t .b i{background:var(--grey)}.hb .t .v i{background:var(--pink)}
+.steps{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.steps div{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.steps i{display:flex;align-items:center;justify-content:flex-end;height:28px;border-radius:0 6px 6px 0;background:var(--pink);color:#fff;font-style:normal;font-weight:600;padding-right:8px;font-variant-numeric:tabular-nums}
+.steps div:first-child i{background:color-mix(in srgb,var(--paper) 35%,var(--ink))}
+.steps small{display:block;opacity:.75}
+.lane .c{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:-4px}
+.lane .c b{color:var(--ink);font-variant-numeric:tabular-nums}
+.warn{font-size:13px;background:color-mix(in srgb,var(--pink) 10%,transparent);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.off{opacity:.35}
+.chip[aria-pressed=false]{text-decoration:line-through;color:var(--muted)}
+.hm{display:grid;gap:2px;font-size:12px;font-variant-numeric:tabular-nums}
+.hm span{display:flex;align-items:center;justify-content:center;min-height:30px;border-radius:4px}
+.hm .h{background:none;justify-content:flex-start;color:inherit;opacity:.8}
+.hm .ct{background:none;opacity:.8}
+.mb{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:8px 12px;align-items:center;font-size:14px;margin-top:10px}
+.mb .tr{position:relative;height:22px;background:color-mix(in srgb,var(--grey) 45%,transparent);border-radius:0 5px 5px 0}
+.mb .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:0 5px 5px 0;background:var(--pink);transition:width .3s}
+.mb .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.mb b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+.mb b small{font-weight:400;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--pink);height:44px}
+.fb{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:6px 12px;align-items:center;font-size:13px;margin-top:6px}
+.fb code{font-size:13px;overflow-wrap:anywhere}
+.fb .t{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.fb .t i{display:block;height:18px;border-radius:0 4px 4px 0}
+.g0{background:var(--ink)}.g1{background:var(--pink)}.g2{background:var(--ok)}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:6px;color:var(--muted)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:12px}
+.key span{display:flex;align-items:center;gap:6px}.key i{width:12px;height:12px;border-radius:3px;display:block}
+footer{padding:40px 0 56px;font-size:14px;color:var(--muted)}
+footer p+p{margin-top:8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="meta">Bachelor thesis in Information Technology · Western Norway University of Applied Sciences (HVL) · spring 2026</div>
+  <h1>The most accurate model almost never sees you turn</h1>
+  <p class="lede">A person moves through a two-floor smart home with a wrist-worn accelerometer, motion sensors (PIR) in each room and four receivers measuring the wristband's signal strength (RSSI). Four machine-learning models from our thesis label the activity every second. Watch them disagree.</p>
+  <div class="links"><a href="#results">Results</a><a href="#robust">Robustness</a><a href="#xai">Explainability</a><a href="#how">How the demo works</a><a href="thesis.pdf">Thesis (Norwegian, PDF)</a><a href="https://github.com/jonatan-dam/sphere-activity-recognition">Code and notebook</a></div>
+</header>
+
+<main>
+<div class="wrap sim" id="demo">
+  <div class="card">
+    <div class="bar">
+      <button id="play" aria-pressed="false">Pause</button>
+      <div class="grp" role="group" aria-label="Speed" id="speed">
+        <button data-v="1" aria-pressed="true">1×</button><button data-v="4" aria-pressed="false">4×</button><button data-v="16" aria-pressed="false">16×</button>
+      </div>
+      <div class="grp" role="group" aria-label="Scenario" id="scen">
+        <button data-v="day" aria-pressed="true">Typical day</button><button data-v="hard" aria-pressed="false">Tricky moves</button>
+      </div>
+      <span class="clock" id="clock">0 s</span>
+    </div>
+    <svg class="house" id="house" viewBox="0 0 640 312" role="img" aria-label="Floor plan of the two-floor house, with the person's position, the rooms where motion is detected and the four signal-strength receivers"></svg>
+    <div class="lbl"><span>Wrist accelerometer, last 10 s (x, y, z)</span><span>g</span></div>
+    <canvas id="acc" aria-label="Accelerometer trace"></canvas>
+    <div class="lbl"><span>Signal strength at each receiver</span><span>dBm</span></div>
+    <div class="rssi" id="rssi"></div>
+    <p class="note" style="margin-top:6px">Signal strength at the stairs and kitchen receivers are the final model's most important inputs. See <a href="#xai">explainability</a>.</p>
+    <div class="lbl"><span>Stress test: add noise to the inputs, or switch sensors off</span></div>
+    <div class="bar">
+      <div class="grp" role="group" aria-label="Noise level" id="noise">
+        <button data-v="0" aria-pressed="true">No noise</button><button data-v="1" aria-pressed="false">σ 0.05</button><button data-v="2" aria-pressed="false">σ 0.10</button><button data-v="3" aria-pressed="false">σ 0.20</button>
+      </div>
+      <div class="grp" role="group" aria-label="Sensors" id="sens">
+        <button class="chip" data-v="ACC" aria-pressed="true">Wrist</button><button class="chip" data-v="PIR" aria-pressed="true">Motion</button><button class="chip" data-v="RSSI" aria-pressed="true">Signal</button>
+      </div>
+    </div>
+    <div class="lbl"><span>Act it out: make the person do something for 8 seconds</span></div>
+    <div class="acts" id="acts"></div>
+  </div>
+
+  <div class="card">
+    <div class="truth"><span>Right now the person is</span><b class="now" id="now">…</b></div>
+    <div class="warn" id="warn" hidden></div>
+    <div class="lbl" style="margin-top:4px"><span>Each model's guess · last 40 seconds</span><span>hits this session</span></div>
+    <div id="lanes"></div>
+    <div class="lbl"><span id="inspT">When the person is really …, the models say</span><span>from the test set</span></div>
+    <div id="insp"></div>
+    <div class="lbl"><span>This session, per activity</span><span>correct seconds / seconds</span></div>
+    <div class="scroll"><table id="sess"></table></div>
+  </div>
+</div>
+
+<section class="band ink" id="results">
+  <div class="wrap">
+    <h2>Better data helped more than bigger models</h2>
+    <p class="sub">Our first pipeline looked at one second at a time and tried to separate 20 overlapping activity labels. Instead of reaching for a bigger model, we rebuilt the data. The same Gradient Boosting model nearly doubled its macro-F1.</p>
+    <p class="sub"><b>Read the jump with care.</b> The final pipeline also solves an easier task: it merges overlapping classes and leaves out seconds where the annotators were unsure. Part of the gain comes from that changed setup, not only from better features. The thesis separates these effects.</p>
+    <div class="two">
+      <div class="card">
+        <h3>Gradient Boosting, macro-F1 step by step</h3>
+        <div class="steps" id="steps"></div>
+        <p class="note">The last step is measured on test seconds where the human annotators agreed (confidence above 0.6).</p>
+      </div>
+      <div class="card">
+        <h3>Every model, baseline vs final pipeline (macro-F1)</h3>
+        <div class="hb" id="models"></div>
+        <p class="note">Grey: baseline. Pink: final (V3) pipeline. The 1D-CNN's second bar is a sequence model trained on raw time series.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band ink" style="padding-top:0;border-top:0">
+  <div class="wrap">
+    <div class="two" style="margin-top:0">
+      <div class="card">
+        <h3>F1 per activity, final pipeline</h3>
+        <div class="hm" id="pcf" style="margin-top:12px"></div>
+        <p class="note">Still activities are easy. Squat (24 test seconds) is never recognised, and only the linear models catch some turns.</p>
+      </div>
+      <div class="card">
+        <h3>Where each model goes wrong</h3>
+        <div class="grp" role="group" aria-label="Model" id="cmSel" style="margin:10px 0;flex-wrap:wrap"></div>
+        <div class="hm" id="cm"></div>
+        <p class="note">Rows: the true activity. Columns: the prediction. Each row shows percent of that activity's test seconds. The Stand column shows where the tree models put most of their mistakes.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="robust">
+  <div class="wrap">
+    <h2>What happens when things go wrong</h2>
+    <p class="sub">We added Gaussian noise to the inputs, removed whole sensor types, and retrained with different random seeds. Real deployments have dropped signals and worn-out batteries, so a model that only works on clean data is of little use.</p>
+    <div class="two">
+      <div class="card">
+        <h3>Noise in the sensor data</h3>
+        <div class="bar" style="margin-top:10px"><div class="grp" role="group" aria-label="Pipeline" id="nPipe"><button data-v="V3" aria-pressed="true">Final pipeline</button><button data-v="Baseline" aria-pressed="false">Baseline</button></div></div>
+        <label for="nSl" class="lbl" style="margin:0"><span>Noise level σ = <b id="nVal">0.00</b></span><span>macro-F1 (line: without noise)</span></label>
+        <input type="range" id="nSl" min="0" max="3" step="1" value="2">
+        <div class="mb" id="nBars"></div>
+        <p class="note" id="nNote"></p>
+      </div>
+      <div class="card">
+        <h3>Missing sensors</h3>
+        <div class="bar" style="margin-top:10px">
+          <div class="grp" role="group" aria-label="Pipeline" id="aPipe"><button data-v="V3" aria-pressed="true">Final pipeline</button><button data-v="Baseline" aria-pressed="false">Baseline</button></div>
+          <div class="grp" role="group" aria-label="Sensors kept" id="aSens"><button class="chip" data-v="ACC" aria-pressed="true">Wrist</button><button class="chip" data-v="PIR" aria-pressed="false">Motion</button><button class="chip" data-v="RSSI" aria-pressed="true">Signal</button></div>
+        </div>
+        <div class="lbl" style="margin:0"><span id="aLbl"></span><span>macro-F1 (line: all sensors)</span></div>
+        <div class="mb" id="aBars"></div>
+        <p class="note">Wrist plus signal strength is as good as all three. Motion sensors alone are close to useless, and add almost nothing on top. A cheaper setup would do.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Random seeds</h3>
+      <p class="sub" style="margin-top:6px">Each final model was retrained with three random seeds. The spread is tiny, so the improvement is not luck.</p>
+      <div class="scroll"><table id="seed" style="margin-top:10px"></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band ink" id="xai">
+  <div class="wrap">
+    <h2>What the model looks at</h2>
+    <p class="sub">Permutation importance measures how much macro-F1 drops when one input is shuffled. SHAP measures how much each input pushes individual predictions. Together they show that the model changed strategy between the first and the final pipeline.</p>
+    <div class="card" style="margin-top:28px">
+      <div class="grp" role="group" aria-label="Method" id="xSel" style="flex-wrap:wrap">
+        <button data-v="perm" aria-pressed="true">Final, permutation</button><button data-v="shap" aria-pressed="false">Final, SHAP</button><button data-v="base" aria-pressed="false">Baseline, permutation</button>
+      </div>
+      <div class="key"><span><i class="g0" style="background:var(--paper)"></i>Wrist movement</span><span><i class="g1"></i>Signal strength (RSSI)</span><span><i class="g2"></i>Motion sensors (PIR)</span><span><span class="tag" style="margin:0">before/after</span>uses the seconds just before or after</span></div>
+      <div class="lbl"><span>Top features, Gradient Boosting</span><span id="xUnit"></span></div>
+      <div id="xBars"></div>
+      <p class="sub" id="xNote"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What the race shows</h2>
+    <div class="three">
+      <div class="card"><div class="big">68.9%</div><h3>Accuracy rewards the common case</h3><p class="sub">Gradient Boosting has the best accuracy and the best macro-F1. Much of that comes from calling things "Stand", which is 43% of the test seconds. Switch to <b>Tricky moves</b> and its lead shrinks.</p></div>
+      <div class="card"><div class="big pk">1%</div><h3>Short moves are nearly invisible</h3><p class="sub">Gradient Boosting recognises only 1% of the seconds labelled "Turn". The linear models catch about 21% of them, and over half of "Kneel", but they mistake ordinary standing for something else far more often.</p></div>
+      <div class="card"><div class="big">21%</div><h3>The labels themselves are uncertain</h3><p class="sub">Every second in SPHERE was labelled by several people. On 21% of the seconds, fewer than 60% of them agreed. That puts a ceiling on how good any model can look.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>How the demo works, and what it does not show</h2>
+    <div class="two">
+      <div>
+        <p class="sub" style="margin-top:0"><b>The sensor signals are synthetic.</b> The SPHERE data belongs to the SPHERE project at the University of Bristol and is not shipped here, so the accelerometer, motion and signal-strength traces are generated to look plausible for each activity.</p>
+        <p class="sub"><b>The predictions are not.</b> Each second, every model's guess is drawn at random from its row-normalised confusion matrix on our test set (16,583 seconds, final pipeline, 10 classes). Over a long typical day each lane converges on the model's real test accuracy, and it makes the same kinds of mistakes in the same proportions.</p>
+        <p class="sub"><b>Simplifications.</b> Guesses are drawn independently each second, while real errors come in runs, and the demo models do not read the synthetic signals. Confusion-matrix values are rounded to two decimals.</p>
+        <p class="sub"><b>Not real-time.</b> The final pipeline uses features from the seconds just after each moment, so a live system would label each second with a short delay. The demo ignores that delay.</p>
+      </div>
+      <div class="card">
+        <h3>Test-set results, final pipeline</h3>
+        <div class="scroll"><table id="tbl"></table></div>
+        <p class="note">10 activity classes, test set of 16,583 seconds. All figures come from the thesis notebook.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>Thesis by Hans Christian Gustafsson, Jonatan Dam and Magne Svalland · Department of Computer Science, Electrical Engineering and Mathematical Sciences, HVL · Supervisor: Faiga Alawad.</p>
+  <p>The full analysis and the thesis (in Norwegian) are in <a href="https://github.com/jonatan-dam/sphere-activity-recognition">this repository</a>. This English page was made by Jonatan Dam with Claude Code, inspired by Magne Svalland's <a href="https://magnesvalland.github.io/har-activity-recognition/">Norwegian demo</a>.</p>
+</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const C = ["Bent","Jump","Kneel","Lie","Sit","Squat","Stairs","Stand","Turn","Walk"];
+const SUP = [851,31,445,1575,3165,24,1068,7098,559,1767];
+// Row-normalised confusion matrices on the V3 test set (rows: true class, columns: predicted), read from the thesis notebook
+const M = [
+ {n:"Gradient Boosting", acc:.689, f1:.444, cm:[
+  [.40,0,0,.03,.08,0,0,.43,0,.06],[0,.90,0,0,0,0,0,.03,0,.06],[.16,0,.16,.02,.14,0,0,.52,0,0],[0,0,0,.75,.21,0,0,.03,0,.01],[.01,0,0,.06,.85,0,0,.06,0,.02],
+  [.08,0,.29,0,0,0,0,.46,0,.17],[.02,0,0,.05,.03,0,.18,.34,0,.38],[.02,0,0,.01,.06,0,0,.82,0,.07],[.03,.01,.01,.04,.03,0,.01,.53,.01,.34],[.01,0,0,.01,.03,0,.03,.28,.01,.61]]},
+ {n:"Random Forest", acc:.679, f1:.417, cm:[
+  [.30,0,0,.01,.09,0,0,.57,0,.03],[0,.65,0,0,0,0,0,.03,0,.32],[.07,0,.14,.01,.13,0,0,.63,0,.02],[0,0,0,.73,.24,0,0,.02,0,.01],[0,0,0,.04,.84,0,0,.11,0,.01],
+  [.08,0,.21,0,0,0,0,.62,0,.08],[0,0,0,.04,.10,0,.14,.40,0,.32],[.01,0,0,.02,.06,0,0,.86,0,.05],[.01,0,0,.04,.04,0,0,.64,0,.27],[0,0,0,0,.05,0,.01,.41,0,.51]]},
+ {n:"Logistic Regression", acc:.526, f1:.386, cm:[
+  [.50,0,.07,.02,.08,0,0,.22,.06,.05],[.03,.84,0,0,0,0,0,0,.13,0],[.25,.01,.52,.03,.06,.01,0,.08,.04,0],[.02,0,.01,.70,.21,0,0,.01,.01,.02],[.03,0,.05,.10,.72,.01,0,.05,.03,.02],
+  [.29,0,.29,0,0,0,0,.08,.17,.17],[.06,0,.01,.06,.01,.01,.27,.26,.05,.27],[.13,.01,.07,.04,.09,.01,.01,.47,.09,.08],[.14,.01,.04,.05,.03,0,.05,.18,.21,.30],[.08,.01,.03,.02,.02,0,.09,.10,.15,.50]]},
+ {n:"Linear SVM", acc:.510, f1:.376, cm:[
+  [.46,0,.09,.06,.09,0,.01,.19,.05,.04],[.03,.81,0,0,.03,0,0,0,.03,.10],[.21,.01,.56,.06,.05,0,0,.04,.04,.01],[.01,0,.01,.74,.19,0,0,.01,.01,.02],[.03,0,.06,.11,.71,.01,0,.03,.03,.02],
+  [.42,0,.21,.17,.04,0,0,.04,.12,0],[.10,0,.01,.06,.03,.01,.32,.23,.05,.20],[.15,.01,.07,.05,.10,.01,.02,.44,.09,.07],[.13,.01,.04,.06,.04,0,.06,.22,.21,.23],[.10,.01,.04,.03,.04,0,.10,.11,.14,.43]]}
+];
+M.forEach(m => m.cm = m.cm.map(r => { const s = r.reduce((a,b)=>a+b,0); return r.map(v => v/s); }));
+const F1C = {"Gradient Boosting":[.47,.59,.24,.75,.78,0,.29,.78,.01,.53],"Random Forest":[.42,.50,.24,.74,.76,0,.24,.77,.01,.50],"Logistic Regression":[.31,.36,.31,.65,.69,0,.36,.59,.13,.47],"Linear SVM":[.28,.35,.31,.63,.67,0,.39,.57,.13,.44]};
+
+/* ---------- house ---------- */
+const R = {
+ living:{x:10,y:34,w:170,h:150,f:0,l:"Living room"}, kitchen:{x:180,y:34,w:130,h:150,f:0,l:"Kitchen"},
+ hall:{x:10,y:184,w:200,h:118,f:0,l:"Hall"}, toilet:{x:210,y:184,w:60,h:118,f:0,l:"WC"}, gst:{x:270,y:184,w:40,h:118,f:0,l:"Stairs"},
+ bed:{x:330,y:34,w:170,h:150,f:1,l:"Bedroom"}, study:{x:500,y:34,w:130,h:150,f:1,l:"Study"},
+ bath:{x:330,y:184,w:140,h:118,f:1,l:"Bathroom"}, landing:{x:470,y:184,w:120,h:118,f:1,l:"Landing"}, ust:{x:590,y:184,w:40,h:118,f:1,l:"Stairs"}
+};
+const RX = [{k:"living",x:160,y:56,f:0,l:"Living"},{k:"kitchen",x:290,y:52,f:0,l:"Kitchen"},{k:"stairs",x:250,y:290,f:0,l:"Stairs"},{k:"study",x:610,y:52,f:1,l:"Study"}];
+const ctr = k => [R[k].x + R[k].w/2, R[k].y + R[k].h/2 + 6];
+const NS = "http://www.w3.org/2000/svg";
+const svg = $("#house");
+const mk = (t, a, p=svg) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const roomEl = {};
+for (const k in R) {
+  const r = R[k];
+  roomEl[k] = mk("rect", {x:r.x, y:r.y, width:r.w, height:r.h, fill:"var(--room)", stroke:"var(--line)", "stroke-width":1.5});
+  mk("text", {x:r.x+7, y:r.y+15}).textContent = r.l;
+  if (k === "gst" || k === "ust") for (let i = 1; i < 9; i++) mk("line", {x1:r.x+4, x2:r.x+r.w-4, y1:r.y+12+i*12, y2:r.y+12+i*12, stroke:"var(--line)"});
+}
+mk("text", {x:10, y:22, class:"floor"}).textContent = "Ground floor";
+mk("text", {x:330, y:22, class:"floor"}).textContent = "First floor";
+for (const r of RX) {
+  mk("circle", {cx:r.x, cy:r.y, r:7, fill:"none", stroke:"var(--ink)", "stroke-width":2});
+  mk("circle", {cx:r.x, cy:r.y, r:2.5, fill:"var(--ink)"});
+}
+const halo = mk("circle", {r:16, fill:"var(--pink)", opacity:.18});
+const dot = mk("circle", {r:7, fill:"var(--pink)", stroke:"var(--paper)", "stroke-width":2});
+
+/* ---------- scenarios ---------- */
+// [activity, target room (only for Walk/Stairs), seconds]
+const SC = {
+ day: [["Lie",0,24],["Sit",0,6],["Stand",0,10],["Walk","bath",6],["Stand",0,30],["Turn",0,2],["Walk","ust",5],["Stairs","gst",10],
+       ["Walk","kitchen",6],["Stand",0,28],["Bent",0,5],["Stand",0,14],["Turn",0,3],["Kneel",0,6],["Squat",0,2],["Stand",0,8],["Walk","living",6],
+       ["Sit",0,40],["Stand",0,6],["Turn",0,2],["Walk","hall",5],["Stand",0,10],["Jump",0,1],["Walk","gst",3],["Stairs","ust",8],["Walk","bed",5]],
+ hard: [["Turn",0,6],["Kneel",0,8],["Walk","ust",5],["Stairs","gst",8],["Walk","kitchen",5],["Bent",0,8],["Squat",0,6],["Turn",0,6],
+        ["Walk","hall",4],["Jump",0,4],["Kneel",0,6],["Walk","gst",3],["Stairs","ust",8],["Walk","study",5],["Turn",0,6],["Bent",0,6],["Squat",0,5],["Jump",0,3],["Walk","bed",5]]
+};
+const ACC = { // orientation [x,y,z], wobble, step frequency (Hz)
+ Stand:[[-.92,.12,.2],.03,0], Sit:[[-.3,.2,.86],.03,0], Lie:[[.1,.95,.1],.02,0], Walk:[[-.85,.15,.3],.32,1.9], Stairs:[[-.78,.22,.36],.42,1.4],
+ Bent:[[-.25,.12,-.88],.07,0], Kneel:[[-.62,.3,.6],.05,0], Squat:[[-.5,.48,.6],.06,0], Turn:[[-.86,.2,.3],.18,.6], Jump:[[-.92,.1,.2],1.1,2.4]
+};
+
+/* ---------- state ---------- */
+const S = { t:0, scen:"day", i:0, el:0, step:null, pos:ctr("bed"), floor:1, room:"bed", ori:[.1,.95,.1], buf:[], acc:0, sec:0,
+            lanes:M.map(() => ({rib:[], hit:0, n:0, last:null})), per:{}, speed:1, play:true, q:[], noise:0, sens:{ACC:true, PIR:true, RSSI:true} };
+function startStep(st) {
+  const [act, tgt, dur] = st;
+  const s = { act, dur, from:[...S.pos], fromFloor:S.floor, path:null };
+  if (act === "Walk" && tgt) s.path = [[...S.pos], ctr(tgt)], s.tgt = tgt;
+  if (act === "Stairs") {
+    const a = S.floor === 0 ? R.gst : R.ust, b = S.floor === 0 ? R.ust : R.gst;
+    s.path = [[a.x+20, a.y+a.h-10], [a.x+20, a.y+14], [b.x+20, b.y+14], [b.x+20, b.y+a.h-10]]; s.tgt = tgt;
+  }
+  S.step = s; S.el = 0;
+}
+// Walking to a room on the other floor, or taking the stairs from mid-room, first walks to the stairs
+function expand(st) {
+  const [act, tgt, dur] = st, own = S.floor === 0 ? "gst" : "ust", other = S.floor === 0 ? "ust" : "gst";
+  if (act === "Walk" && tgt && R[tgt].f !== S.floor) return [["Walk", own, 3], ["Stairs", other, 8], ["Walk", tgt, dur]];
+  if (act === "Stairs" && S.room !== own) return [["Walk", own, 3], ["Stairs", other, dur]];
+  return [st];
+}
+function go(st) { const p = expand(st); S.q = p.slice(1); startStep(p[0]); }
+function nextStep() {
+  if (S.q.length) { const [a, t, d] = S.q.shift(); if (a === "Walk" && t && R[t].f !== S.floor) go([a, t, d]); else startStep([a, t, d]); return; }
+  S.i = (S.i + 1) % SC[S.scen].length; go(SC[S.scen][S.i]);
+}
+function roomAt(p, f) { for (const k in R) { const r = R[k]; if (r.f === f && p[0] >= r.x && p[0] <= r.x+r.w && p[1] >= r.y && p[1] <= r.y+r.h) return k; } return S.room; }
+function move(dt) {
+  const s = S.step; S.el += dt;
+  if (s.path) {
+    const u = Math.min(1, S.el / s.dur);
+    if (s.act === "Stairs") {
+      const half = u < .5, v = half ? u*2 : (u-.5)*2, [p, q] = half ? [s.path[0], s.path[1]] : [s.path[2], s.path[3]];
+      S.pos = [p[0] + (q[0]-p[0])*v, p[1] + (q[1]-p[1])*v];
+      S.floor = half ? s.fromFloor : 1 - s.fromFloor;
+    } else {
+      const [p, q] = s.path; S.pos = [p[0] + (q[0]-p[0])*u, p[1] + (q[1]-p[1])*u];
+    }
+    S.room = roomAt(S.pos, S.floor);
+  }
+  if (S.el >= s.dur) nextStep();
+}
+const gauss = () => Math.sqrt(-2*Math.log(Math.random() || 1e-9)) * Math.cos(2*Math.PI*Math.random());
+function sampleAcc() {
+  const [o, w, f] = ACC[S.step.act]; const t = S.t;
+  S.ori = S.ori.map((v, k) => v + (o[k] - v) * .08);
+  const ph = 2*Math.PI*f*t;
+  let x = S.ori[0] + gauss()*w*.25, y = S.ori[1] + gauss()*w*.25, z = S.ori[2] + gauss()*w*.25;
+  if (f) { x += w*Math.sin(ph); y += w*.5*Math.sin(ph*2+1); z += w*.6*Math.cos(ph); }
+  if (S.step.act === "Jump") x += Math.max(0, Math.sin(ph)) * 1.4;
+  const nz = [0, .05, .1, .2][S.noise] * 4; if (nz) { x += gauss()*nz; y += gauss()*nz; z += gauss()*nz; }
+  S.buf.push([x, y, z]); if (S.buf.length > 200) S.buf.shift();
+}
+function pick(row) { let r = Math.random(), k = 0; for (; k < row.length - 1; k++) { r -= row[k]; if (r < 0) break; } return k; }
+function tick() {
+  const tc = C.indexOf(S.step.act);
+  S.per[tc] = S.per[tc] || { n:0, h:M.map(() => 0) }; S.per[tc].n++;
+  M.forEach((m, j) => {
+    const L = S.lanes[j], p = pick(m.cm[tc]), ok = p === tc;
+    L.last = p; L.n++; if (ok) { L.hit++; S.per[tc].h[j]++; }
+    L.rib.push(ok); if (L.rib.length > 40) L.rib.shift();
+  });
+}
+function rssi() {
+  return RX.map(r => {
+    const d = Math.hypot(S.pos[0] - r.x, S.pos[1] - r.y);
+    return Math.max(-100, Math.min(-40, -42 - d*.065 - (r.f !== S.floor ? 12 : 0) + gauss()*1.5));
+  });
+}
+function advance(dt) {
+  const steps = Math.round(dt * 20);
+  for (let k = 0; k < steps; k++) {
+    S.t += .05; move(.05); sampleAcc();
+    if (S.t - S.sec >= 1) { S.sec = Math.floor(S.t); tick(); S.dirty = true; }
+  }
+}
+
+/* ---------- drawing ---------- */
+$("#acts").innerHTML = C.map(c => `<button data-a="${c}">${c}</button>`).join("");
+$("#lanes").innerHTML = M.map((m, j) => `<div class="lane"><div class="n">${m.n}<small>test acc. ${(m.acc*100).toFixed(1)}%</small></div><div class="p" id="p${j}">…</div><div class="rib" id="r${j}">${"<i></i>".repeat(40)}</div><div class="s" id="s${j}">–</div><div class="c" id="c${j}" hidden></div></div>`).join("");
+$("#rssi").innerHTML = RX.map((r, j) => `<div><span>${r.l}</span><span><i id="q${j}"></i></span><b id="qv${j}">–</b></div>`).join("");
+const cv = $("#acc"), cx = cv.getContext("2d");
+// canvas cannot read light-dark() variables, so resolve each colour through a hidden element
+const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
+const col = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+function drawAcc() {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(w*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const cols = ["--ink", "--pink", "--ok"].map(col);
+  if (!S.sens.ACC) { cx.fillStyle = col("--muted"); cx.font = "14px Inter, sans-serif"; cx.fillText("Wrist sensor switched off", 12, h/2 + 5); return; }
+  cx.strokeStyle = col("--line"); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(0, h/2); cx.lineTo(w, h/2); cx.stroke();
+  for (let a = 0; a < 3; a++) {
+    cx.strokeStyle = cols[a]; cx.lineWidth = 1.4; cx.beginPath();
+    S.buf.forEach((s, k) => { const X = k / 199 * w, Y = h/2 - s[a] / 2.2 * (h/2 - 4); k ? cx.lineTo(X, Y) : cx.moveTo(X, Y); });
+    cx.stroke();
+  }
+}
+function drawHouse() {
+  const moving = S.step.act === "Walk" || S.step.act === "Stairs";
+  for (const k in R) roomEl[k].setAttribute("fill", S.sens.PIR && k === S.room && (moving || Math.sin(S.t*2.3) > -.2) ? "var(--pir)" : "var(--room)");
+  dot.setAttribute("cx", S.pos[0]); dot.setAttribute("cy", S.pos[1]);
+  halo.setAttribute("cx", S.pos[0]); halo.setAttribute("cy", S.pos[1]);
+}
+function drawPanels() {
+  const tc = C.indexOf(S.step.act);
+  $("#now").textContent = S.step.act;
+  $("#clock").textContent = `${S.sec} s`;
+  rssi().forEach((v, j) => { v = Math.max(-100, Math.min(-40, v + gauss() * [0, 2, 4, 8][S.noise]));
+    $("#q"+j).style.width = S.sens.RSSI ? `${(v + 100) / 60 * 100}%` : "0"; $("#qv"+j).textContent = S.sens.RSSI ? Math.round(v) : "off"; });
+  M.forEach((m, j) => {
+    const L = S.lanes[j], p = $("#p"+j);
+    if (L.last !== null) { p.textContent = C[L.last]; p.className = "p " + (L.last === tc ? "ok" : "no"); }
+    const cells = $("#r"+j).children, off = 40 - L.rib.length;
+    for (let k = 0; k < 40; k++) cells[k].className = k < off ? "" : (L.rib[k-off] ? "ok" : "no");
+    $("#s"+j).textContent = L.n ? `${Math.round(L.hit / L.n * 100)}%` : "–";
+  });
+  drawStress();
+  $("#inspT").textContent = `When the person is really ${C[tc]}, the models say`;
+  $("#insp").innerHTML = M.map(m => {
+    const row = m.cm[tc].map((v, k) => [v, k]).filter(a => a[0] > .005).sort((a, b) => (b[1] === tc) - (a[1] === tc) || b[0] - a[0]);
+    return `<div class="row"><span>${m.n}</span><div class="stack">${row.map(([v, k]) => `<span class="${k === tc ? "hit" : ""}" style="width:${v*100}%" title="${C[k]} ${Math.round(v*100)}%">${v >= .12 ? `${C[k]} ${Math.round(v*100)}%` : ""}</span>`).join("")}</div></div>`;
+  }).join("");
+  const rows = Object.keys(S.per).map(Number).sort((a, b) => S.per[b].n - S.per[a].n);
+  $("#sess").innerHTML = `<tr><th>Activity</th>${M.map(m => `<th>${m.n.replace(/ .*/, "")}</th>`).join("")}</tr>` +
+    rows.map(k => `<tr><td>${C[k]}</td>${S.per[k].h.map(h => `<td>${h}/${S.per[k].n}</td>`).join("")}</tr>`).join("");
+}
+
+/* ---------- loop and controls ---------- */
+let last = performance.now(), acc = 0, visible = true;
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (S.play && visible) { acc += dt * S.speed; if (acc >= .05) { advance(acc); acc = 0; } }
+  drawHouse(); drawAcc(); if (S.dirty) { drawPanels(); S.dirty = false; }
+  requestAnimationFrame(frame);
+}
+function setPlay(p) { S.play = p; $("#play").textContent = p ? "Pause" : "Play"; $("#play").setAttribute("aria-pressed", String(!p)); }
+$("#play").onclick = () => setPlay(!S.play);
+function seg(id, fn) { document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute("aria-pressed", String(x === b))); fn(b.dataset.v); }); }
+seg("speed", v => S.speed = +v);
+seg("scen", v => { S.scen = v; S.i = -1; S.q = []; S.per = {}; S.lanes.forEach(L => { L.rib = []; L.hit = 0; L.n = 0; }); nextStep(); S.dirty = true; });
+$("#acts").onclick = e => {
+  const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+  let tgt = 0;
+  if (a === "Walk") { const opts = Object.keys(R).filter(k => R[k].f === S.floor && k !== S.room && k !== "gst" && k !== "ust"); tgt = opts[Math.floor(Math.random() * opts.length)]; }
+  if (a === "Stairs") tgt = S.floor === 0 ? "ust" : "gst";
+  S.i = Math.max(-1, S.i - 1); go([a, tgt, 8]); S.dirty = true;
+};
+new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe($("#demo"));
+
+/* ---------- static charts ---------- */
+const STEPS = [["Baseline","1 s windows, 20 classes",.238],["Time context","5 s windows with lag and lead features",.294],["Merged transitions","12 classes",.417],["Clean classes","10 semantic classes",.444],["Confident labels","annotators agreed",.489]];
+$("#steps").innerHTML = STEPS.map(([a, b, v]) => `<div><span>${a}<small>${b}</small></span><i style="width:${v/.5*100}%">${v.toFixed(3)}</i></div>`).join("");
+const ALL = [["Gradient Boosting",.238,.444],["Random Forest",.255,.417],["Logistic Regression",.144,.386],["Linear SVM",.133,.376],["1D-CNN",.239,.279],["Dummy",.028,.032]];
+$("#models").innerHTML = ALL.map(([n, b, v]) => `<span>${n}</span><div class="t"><div class="b"><i style="width:${b/.5*85}%"></i>${b.toFixed(3)}</div><div class="v"><i style="width:${v/.5*85}%"></i>${v.toFixed(3)}</div></div>`).join("");
+$("#tbl").innerHTML = `<tr><th>Model</th><th>Accuracy</th><th>Macro-F1</th><th>Turn F1</th><th>Kneel F1</th></tr>` +
+  M.map(m => `<tr><td>${m.n}</td><td>${(m.acc*100).toFixed(1)}%</td><td>${m.f1.toFixed(3)}</td><td>${F1C[m.n][8].toFixed(2)}</td><td>${F1C[m.n][2].toFixed(2)}</td></tr>`).join("");
+
+/* ---------- results measured in the thesis notebook ---------- */
+const MN = ["Gradient Boosting","Random Forest","Logistic Regression","Linear SVM"];
+const NL = [0, .05, .10, .20];
+const NOISE = {
+  V3: {"Gradient Boosting":[.444,.411,.375,.334],"Random Forest":[.417,.365,.320,.275],"Logistic Regression":[.386,.290,.204,.136],"Linear SVM":[.376,.227,.143,.091]},
+  Baseline: {"Gradient Boosting":[.200,.155,.129,.102],"Random Forest":[.252,.214,.188,.150],"Logistic Regression":[.134,.133,.129,.108],"Linear SVM":[.118,.116,.111,.093],"1D-CNN":[.239,.212,.166,.106]}
+};
+const ABL = { // macro-F1 in the order of MN
+  V3: {"ACC":[.376,.348,.295,.253],"PIR":[.142,.143,.142,.140],"RSSI":[.285,.290,.248,.222],"ACC+PIR":[.385,.357,.316,.280],"ACC+RSSI":[.447,.415,.373,.362],"PIR+RSSI":[.303,.312,.278,.264],"ACC+PIR+RSSI":[.444,.416,.386,.376]},
+  Baseline: {"ACC":[.151,.173,.082,.060],"PIR":[.046,.038,.047,.047],"RSSI":[.112,.105,.051,.045],"ACC+PIR":[.161,.190,.109,.095],"ACC+RSSI":[.223,.244,.110,.083],"PIR+RSSI":null,"ACC+PIR+RSSI":[.225,.252,.134,.118]}
+};
+const SNAME = {ACC:"wrist", PIR:"motion", RSSI:"signal strength"};
+const XAI = {
+  perm: {unit:"drop in macro-F1", rows:[["magnitude_std",.0351],["rssi_stairs_max",.0310],["rssi_stairs_mean",.0281],["rssi_kitchen_max",.0190],["rssi_stairs_std",.0100],["rssi_kitchen_min",.0085],["energy_min_lead1",.0079],["rssi_kitchen_range",.0076],["z_min_lead1",.0058],["y_q25_lag3",.0054],["pir_total_activity",.0051],["y_q25_lead1",.0045]],
+    note:"Movement plus position. How much the wrist moves matters most, followed by signal strength near the stairs and the kitchen. Features marked before/after show that the model really uses the seconds around the one it is labelling."},
+  shap: {unit:"mean |SHAP|", rows:[["rssi_stairs_max",.1764],["rssi_kitchen_max",.1544],["rssi_stairs_mean",.1128],["rssi_kitchen_range",.1021],["rssi_kitchen_min",.0955],["pir_total_activity",.0919],["rssi_stairs_std",.0871],["rssi_kitchen_mean",.0697],["x_max_lead1",.0649],["z_min_lead1",.0580],["energy_median_lead1",.0552],["motion_ratio_03_lead1",.0513]],
+    note:"SHAP points even more clearly at rooms. Knowing the person is near the stairs makes Stairs far more likely. That helps in this house, but it is also a risk: the model may learn the house instead of the movement, and that would not carry over to another home."},
+  base: {unit:"drop in macro-F1", rows:[["x_mean",.0756],["x_std",.0712],["z_mean",.0456],["y_mean",.0435],["kitchen_y",.0431],["stairs_y",.0301],["z_std",.0260],["living_y",.0255],["y_std",.0245],["living_x",.0112]],
+    note:"The baseline looked mostly at the angle of the wrist. Average acceleration per axis says how the arm is held, not what the body is doing. With no time context it had little else to go on. In the baseline, names ending in _y are signal strength and _x are motion sensors."}
+};
+const pct = (v, b) => `${v >= b ? "+" : "−"}${Math.abs(Math.round((v - b) / b * 100))}%`;
+const sensKey = o => ["ACC","PIR","RSSI"].filter(k => o[k]).join("+");
+
+function drawStress() {
+  const key = sensKey(S.sens), stressed = S.noise > 0 || key !== "ACC+PIR+RSSI";
+  const w = $("#warn"); w.hidden = !stressed;
+  w.textContent = "Under noise or missing sensors the thesis measured macro-F1 only, shown under each model. The guesses in the race still come from the clean-data confusion matrices.";
+  M.forEach((m, j) => {
+    const c = $("#c"+j); c.hidden = !stressed; if (!stressed) return;
+    const base = NOISE.V3[m.n][0];
+    if (S.noise) { const v = NOISE.V3[m.n][S.noise]; c.innerHTML = `Macro-F1 at σ ${NL[S.noise].toFixed(2)}: <b>${v.toFixed(3)}</b> (${pct(v, base)} vs ${base.toFixed(3)})`; }
+    else { const v = ABL.V3[key][j]; c.innerHTML = `Macro-F1 with ${key.split("+").map(k => SNAME[k]).join(" + ")} only: <b>${v.toFixed(3)}</b> (${pct(v, base)} vs all sensors)`; }
+  });
+}
+function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === String(v)))); }
+seg("noise", v => { S.noise = +v; S.sens = {ACC:true, PIR:true, RSSI:true}; document.querySelectorAll("#sens button").forEach(b => b.setAttribute("aria-pressed", "true")); S.dirty = true; });
+document.querySelectorAll("#sens button").forEach(b => b.onclick = () => {
+  const k = b.dataset.v; if (S.sens[k] && Object.values(S.sens).filter(Boolean).length === 1) return; // keep at least one sensor
+  S.sens[k] = !S.sens[k]; b.setAttribute("aria-pressed", String(S.sens[k]));
+  S.noise = 0; setSeg("noise", 0); S.dirty = true;
+});
+
+/* per-class F1 heatmap and confusion matrices */
+const heat = (v, max=1) => `background:color-mix(in srgb,var(--pink) ${Math.round(Math.min(1, v/max)*100)}%,var(--paper));color:${v/max > .55 ? "#fff" : "var(--ink)"}`;
+$("#pcf").style.gridTemplateColumns = "minmax(0,1.1fr) repeat(4,minmax(0,1fr))";
+$("#pcf").innerHTML = `<span class="h"></span>` + MN.map(n => `<span class="ct">${n.replace(/ .*/, "")}</span>`).join("") +
+  C.map((c, k) => `<span class="h">${c}</span>` + MN.map(n => `<span style="${heat(F1C[n][k])}">${F1C[n][k].toFixed(2)}</span>`).join("")).join("");
+let cmModel = 0;
+$("#cmSel").innerHTML = M.map((m, j) => `<button data-v="${j}" aria-pressed="${j === 0}">${m.n.replace("Logistic Regression", "Logistic Reg.")}</button>`).join("");
+function drawCM() {
+  const cm = M[cmModel].cm, h = $("#cm");
+  h.style.gridTemplateColumns = "minmax(0,1.3fr) repeat(10,minmax(0,1fr))";
+  h.innerHTML = `<span class="h"></span>` + C.map(c => `<span class="ct" style="font-size:10px">${c.slice(0, 4)}</span>`).join("") +
+    cm.map((row, i) => `<span class="h">${C[i]}</span>` + row.map((v, j) => `<span title="${C[i]} predicted as ${C[j]}: ${Math.round(v*100)}%" style="${heat(v, .9)}${i === j ? ";outline:1.5px solid currentColor;outline-offset:-2px" : ""}">${v >= .05 ? Math.round(v*100) : ""}</span>`).join("")).join("");
+}
+seg("cmSel", v => { cmModel = +v; drawCM(); }); drawCM();
+
+/* noise */
+let nPipe = "V3";
+function drawNoise() {
+  const i = +$("#nSl").value, d = NOISE[nPipe]; $("#nVal").textContent = NL[i].toFixed(2);
+  $("#nBars").innerHTML = Object.keys(d).map(n => `<span>${n}</span><div class="tr"><i style="width:${d[n][i]/.5*100}%"></i><u style="left:${d[n][0]/.5*100}%"></u></div><b>${d[n][i].toFixed(3)} <small>${i ? pct(d[n][i], d[n][0]) : ""}</small></b>`).join("");
+  $("#nNote").textContent = nPipe === "V3" ? "Gradient Boosting keeps three quarters of its macro-F1 at σ 0.20. The linear models lose 65 to 76%." : "The baseline is weak to begin with. These runs were separate experiments, so the no-noise values differ a little from the main table.";
+}
+$("#nSl").oninput = drawNoise; seg("nPipe", v => { nPipe = v; drawNoise(); });
+
+/* sensor ablation */
+let aPipe = "V3"; const aOn = {ACC:true, PIR:false, RSSI:true};
+function drawAbl() {
+  const key = sensKey(aOn), d = ABL[aPipe][key], all = ABL[aPipe]["ACC+PIR+RSSI"];
+  $("#aLbl").textContent = `Kept: ${key.split("+").map(k => SNAME[k]).join(" + ")}`;
+  $("#aBars").innerHTML = d ? MN.map((n, j) => `<span>${n}</span><div class="tr"><i style="width:${d[j]/.5*100}%"></i><u style="left:${all[j]/.5*100}%"></u></div><b>${d[j].toFixed(3)} <small>${key === "ACC+PIR+RSSI" ? "" : pct(d[j], all[j])}</small></b>`).join("")
+    : `<span style="grid-column:1/-1;color:var(--muted)">This combination was not run for the baseline.</span>`;
+}
+document.querySelectorAll("#aSens button").forEach(b => b.onclick = () => {
+  const k = b.dataset.v; if (aOn[k] && Object.values(aOn).filter(Boolean).length === 1) return;
+  aOn[k] = !aOn[k]; b.setAttribute("aria-pressed", String(aOn[k])); drawAbl();
+});
+seg("aPipe", v => { aPipe = v; drawAbl(); });
+
+/* seeds */
+$("#seed").innerHTML = `<tr><th>Final model</th><th>Mean macro-F1</th><th>Std. dev.</th><th>Range</th></tr>` +
+  [["Gradient Boosting",.446,.002,.444,.448],["Random Forest",.415,.000,.415,.416],["Logistic Regression",.386,.000,.386,.386],["Linear SVM",.376,.000,.376,.376]]
+  .map(([n, m, sd, lo, hi]) => `<tr><td>${n}</td><td>${m.toFixed(3)}</td><td>${sd.toFixed(3)}</td><td>${lo.toFixed(3)} to ${hi.toFixed(3)}</td></tr>`).join("");
+
+/* explainability */
+const grp = f => /^rssi_|_y$/.test(f) ? 1 : (/^pir_|_x$|^(bath|bed1|bed2|hall|toilet)$/.test(f) ? 2 : 0);
+function drawXai(v) {
+  const x = XAI[v], max = x.rows[0][1];
+  $("#xUnit").textContent = x.unit;
+  $("#xBars").innerHTML = `<div class="fb">` + x.rows.map(([f, val]) => `<span><code>${f}</code>${/_(lag|lead)\d/.test(f) ? '<span class="tag">before/after</span>' : ""}</span><div class="t"><i class="g${grp(f)}" style="width:${val/max*80}%;${grp(f) === 0 ? "background:var(--paper)" : ""}"></i>${val.toFixed(4)}</div>`).join("") + `</div>`;
+  $("#xNote").textContent = x.note;
+}
+seg("xSel", drawXai); drawXai("perm"); drawNoise(); drawAbl();
+
+// open mid-use: run the first 40 seconds of the day before showing it
+go(SC.day[0]); for (let k = 0; k < 800; k++) advance(.05);
+drawPanels();
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) setPlay(false);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
